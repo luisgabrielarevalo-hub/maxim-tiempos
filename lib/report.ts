@@ -140,10 +140,25 @@ export const WEEKDAY_LABELS: readonly string[] = ["Lun", "Mar", "Mié", "Jue", "
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/** Zona horaria de la operación. La fecha del servidor se calcula en ella,
+ * no en la del proceso (Vercel corre en UTC). */
+export const APP_TIME_ZONE = "America/Bogota";
+
+const BOGOTA_DATE_PARTS = new Intl.DateTimeFormat("en-CA", {
+  timeZone: APP_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 export function getTodayLocal(now: Date = new Date()): string {
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
+  const parts = BOGOTA_DATE_PARTS.formatToParts(now);
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+  if (!year || !month || !day) {
+    throw new Error(`Unexpected date parts for ${APP_TIME_ZONE}: ${JSON.stringify(parts)}`);
+  }
   return `${year}-${month}-${day}`;
 }
 
