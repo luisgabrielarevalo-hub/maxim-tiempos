@@ -83,7 +83,7 @@ por defecto deja la nota vacía. Es solo diagnóstico: la app no lo usa.
 
 ### Guardado del día
 
-- Solo se puede reportar **hoy** y **ayer**, según la fecha del servidor (`getTodayLocal()`). `app/page.tsx` calcula `serverToday`, el input usa `min`/`max` y `saveDayReportAction` vuelve a validar con su propia fecha; el navegador no decide el rango. El despliegue debe usar la zona horaria de la operación (America/Bogota).
+- Solo se puede reportar **hoy** y **ayer**, según la fecha del servidor (`getTodayLocal()`). `app/page.tsx` calcula `serverToday`, el input usa `min`/`max` y `saveDayReportAction` vuelve a validar con su propia fecha; el navegador no decide el rango. La fecha se formatea con `Intl.DateTimeFormat` en la zona horaria de la operación (`APP_TIME_ZONE = "America/Bogota"`), no con la del proceso: el despliegue en Vercel (UTC) no cambia el día.
 - Al entrar a `/`, el formulario carga el día de hoy desde la hoja; al cambiar la fecha a ayer, carga ese día. El calendario lateral no cambia la fecha del formulario.
 - `saveEmployeeDay` escribe el valor y la nota en una sola llamada `batchUpdate`/`updateCells` (`fields: "userEnteredValue,note"`), así que el formato de la celda se conserva.
 - Códigos canónicos: `base = BA`, `pozo = ED`, `descanso = DE`, `licencia = LI`. Si la celda ya tiene un código que traduce al mismo estado (`ED`, `EN`, `V`…), se conserva; `FE` y vacío siempre se reemplazan.
@@ -96,7 +96,7 @@ Código: `lib/sheets/client.ts` (auth + API + escritura de celda), `lib/sheets/l
 
 ### Total de días a descansar
 
-- La tarjeta **TOTAL DE DÍAS A DESCANSAR** de la barra lateral muestra el valor de la columna `AT` de la fila del empleado en la pestaña del **mes calendario actual del servidor** (`getTodayLocal()`). No se calcula en la app: se copia de la hoja, que lo obtiene con su propia fórmula.
+- La tarjeta **TOTAL DE DÍAS A DESCANSAR** de la barra lateral muestra el valor de la columna `AT` de la fila del empleado en la pestaña del **mes calendario actual del servidor** (`getTodayLocal()`, en `America/Bogota`). No se calcula en la app: se copia de la hoja, que lo obtiene con su propia fórmula.
 - Se lee con `getValues` (valor formateado por Google), se parsea con `Number()` y se formatea con `Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 })`: `-2.5` → `-2,5`, `2.00` → `2`, `21.0` → `21`. Un texto no numérico se muestra tal cual; una celda vacía muestra `—` y `Sin dato en la hoja.`.
 - El valor **no** depende del mes visible: navegar de mes, pulsar **Hoy**, cambiar de día o editar el formulario no lo mueven. Solo se relee en el render inicial de `/` y después de un guardado exitoso (`loadRestDaysAction`), porque guardar cualquier día puede cambiar la cadena `DESCANSO ANTERIOR MES` del mes actual.
 - Si falla la lectura inicial, la tarjeta muestra `—` y la página sigue respondiendo 200. Si falla la relectura tras guardar, se conserva el último valor conocido y **Reporte guardado** no se pierde.
