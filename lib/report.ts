@@ -162,11 +162,14 @@ export function getTodayLocal(now: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-/** Fecha local anterior a `iso`, con cambio de mes y año. */
+/** Fecha anterior a `iso`, con cambio de mes y año. Aritmética de calendario
+ * pura en UTC: no depende de la zona horaria del proceso (Vercel corre en UTC
+ * y una medianoche local formateada en Bogota corre un día hacia atrás). */
 export function previousLocalDate(iso: string): string {
-  const date = parseLocalDate(iso);
-  date.setDate(date.getDate() - 1);
-  return getTodayLocal(date);
+  const [year, month, day] = iso.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
 }
 
 /** Único rango de fechas reportable: hoy y ayer. */
@@ -225,13 +228,13 @@ export function isBeforeFirstMonth(year: number, monthIndex: number, today: stri
  * start on Monday.
  */
 export function getMonthMatrix(year: number, monthIndex: number): string[][] {
-  const firstOfMonth = new Date(year, monthIndex, 1);
-  const offset = (firstOfMonth.getDay() + 6) % 7;
+  const firstOfMonth = new Date(Date.UTC(year, monthIndex, 1));
+  const offset = (firstOfMonth.getUTCDay() + 6) % 7;
 
   return Array.from({ length: 6 }, (_, row) =>
     Array.from({ length: 7 }, (_, column) => {
-      const date = new Date(year, monthIndex, 1 - offset + row * 7 + column);
-      return getTodayLocal(date);
+      const date = new Date(Date.UTC(year, monthIndex, 1 - offset + row * 7 + column));
+      return date.toISOString().slice(0, 10);
     }),
   );
 }
