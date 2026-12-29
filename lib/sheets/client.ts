@@ -199,18 +199,6 @@ async function getAuthClient(): Promise<JWT> {
   return authClient;
 }
 
-export function getSpreadsheetId(): string {
-  const id = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
-
-  if (!id) {
-    throw new SheetsError(
-      "Falta GOOGLE_SHEETS_SPREADSHEET_ID en el entorno.",
-    );
-  }
-
-  return id;
-}
-
 async function request<T>(
   path: string,
   init: RequestInit = {},
@@ -246,13 +234,18 @@ async function request<T>(
   return payload as T;
 }
 
-export function getSpreadsheetMetadata(): Promise<SpreadsheetMetadata> {
-  return request<SpreadsheetMetadata>(getSpreadsheetId());
+export function getSpreadsheetMetadata(
+  spreadsheetId: string,
+): Promise<SpreadsheetMetadata> {
+  return request<SpreadsheetMetadata>(spreadsheetId);
 }
 
-export async function getValues(range: string): Promise<string[][]> {
+export async function getValues(
+  spreadsheetId: string,
+  range: string,
+): Promise<string[][]> {
   const data = await request<ValueRange>(
-    `${getSpreadsheetId()}/values/${encodeURIComponent(range)}?majorDimension=ROWS`,
+    `${spreadsheetId}/values/${encodeURIComponent(range)}?majorDimension=ROWS`,
   );
 
   return data.values ?? [];
@@ -262,7 +255,10 @@ export async function getValues(range: string): Promise<string[][]> {
  * Valores y notas de una fila en una sola llamada. El índice 0 corresponde a
  * la primera columna del rango.
  */
-export async function getRowCells(range: string): Promise<GridCell[]> {
+export async function getRowCells(
+  spreadsheetId: string,
+  range: string,
+): Promise<GridCell[]> {
   const query = new URLSearchParams({
     ranges: range,
     includeGridData: "true",
@@ -270,7 +266,7 @@ export async function getRowCells(range: string): Promise<GridCell[]> {
   });
 
   const data = await request<GridDataResponse>(
-    `${getSpreadsheetId()}?${query.toString()}`,
+    `${spreadsheetId}?${query.toString()}`,
   );
 
   const values = data.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values ?? [];
@@ -293,8 +289,11 @@ export interface CellUpdate {
  * Escribe valor y nota de una celda en una sola petición. `fields` preserva el
  * formato, la validación de datos y demás propiedades de la celda.
  */
-export async function updateCell(update: CellUpdate): Promise<void> {
-  const metadata = await getSpreadsheetMetadata();
+export async function updateCell(
+  spreadsheetId: string,
+  update: CellUpdate,
+): Promise<void> {
+  const metadata = await getSpreadsheetMetadata(spreadsheetId);
   const sheet = metadata.sheets?.find(
     (candidate) => candidate.properties.title === update.tab,
   );
@@ -303,7 +302,7 @@ export async function updateCell(update: CellUpdate): Promise<void> {
     throw new SheetsError(`No encontré la pestaña "${update.tab}".`);
   }
 
-  await request(`${getSpreadsheetId()}:batchUpdate`, {
+  await request(`${spreadsheetId}:batchUpdate`, {
     method: "POST",
     body: JSON.stringify({
       requests: [
@@ -335,12 +334,13 @@ export async function updateCell(update: CellUpdate): Promise<void> {
 }
 
 export async function updateValues(
+  spreadsheetId: string,
   range: string,
   values: (string | number)[][],
   valueInputOption: "RAW" | "USER_ENTERED" = "RAW",
 ): Promise<{ updatedCells: number; updatedRange: string }> {
   const data = await request<{ updatedCells?: number; updatedRange?: string }>(
-    `${getSpreadsheetId()}/values/${encodeURIComponent(range)}?valueInputOption=${valueInputOption}`,
+    `${spreadsheetId}/values/${encodeURIComponent(range)}?valueInputOption=${valueInputOption}`,
     {
       method: "PUT",
       body: JSON.stringify({ range, majorDimension: "ROWS", values }),
@@ -354,11 +354,12 @@ export async function updateValues(
 }
 
 export async function batchUpdateValues(
+  spreadsheetId: string,
   updates: { range: string; values: (string | number)[][] }[],
   valueInputOption: "RAW" | "USER_ENTERED" = "RAW",
 ): Promise<{ totalUpdatedCells: number }> {
   const data = await request<{ totalUpdatedCells?: number }>(
-    `${getSpreadsheetId()}/values:batchUpdate`,
+    `${spreadsheetId}/values:batchUpdate`,
     {
       method: "POST",
       body: JSON.stringify({

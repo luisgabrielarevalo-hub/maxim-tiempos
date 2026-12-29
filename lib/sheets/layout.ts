@@ -176,9 +176,13 @@ export function parseEmployees(rows: string[][]): SheetEmployee[] {
 }
 
 /** Empleados de la pestaña del mes, en orden de fila. */
-export async function listEmployees(iso: string): Promise<SheetEmployee[]> {
+export async function listEmployees(
+  spreadsheetId: string,
+  iso: string,
+): Promise<SheetEmployee[]> {
   const tab = monthTabForDate(iso);
   const rows = await getValues(
+    spreadsheetId,
     `${tab}!A${EMPLOYEE_FIRST_ROW}:B${EMPLOYEE_LAST_ROW}`,
   );
 
@@ -187,11 +191,13 @@ export async function listEmployees(iso: string): Promise<SheetEmployee[]> {
 
 /** Fila del empleado cuyo código está en la columna A; `null` si no aparece. */
 export async function findEmployeeRow(
+  spreadsheetId: string,
   employeeCode: string,
   monthIndex: number,
 ): Promise<number | null> {
   const tab = monthTabForMonth(monthIndex);
   const rows = await getValues(
+    spreadsheetId,
     `${tab}!A${EMPLOYEE_FIRST_ROW}:A${EMPLOYEE_LAST_ROW}`,
   );
   const code = employeeCode.trim().toUpperCase();
@@ -207,10 +213,11 @@ export async function findEmployeeRow(
  * mayúsculas). Lanza si no existe.
  */
 export async function findEmployee(
+  spreadsheetId: string,
   employee: string,
   iso: string,
 ): Promise<SheetEmployee> {
-  const employees = await listEmployees(iso);
+  const employees = await listEmployees(spreadsheetId, iso);
   const trimmed = employee.trim();
   const key = normalizeEmployeeKey(trimmed);
 
@@ -229,26 +236,30 @@ export async function findEmployee(
 
 /** Código escrito en el día del empleado ("" si la celda está vacía). */
 export async function readDayCode(
+  spreadsheetId: string,
   employee: SheetEmployee,
   iso: string,
 ): Promise<string> {
-  const values = await getValues(dayCell(employee, iso));
+  const values = await getValues(spreadsheetId, dayCell(employee, iso));
   return (values[0]?.[0] ?? "").trim();
 }
 
 /** Escribe el código del día y devuelve el rango actualizado. */
 export async function writeDayCode(
+  spreadsheetId: string,
   employee: SheetEmployee,
   iso: string,
   code: string,
 ): Promise<string> {
   const range = dayCell(employee, iso);
-  const result = await updateValues(range, [[code]]);
+  const result = await updateValues(spreadsheetId, range, [[code]]);
   return result.updatedRange;
 }
 
 /** Pestañas del libro con su id interno. */
-export async function listTabs(): Promise<SheetProperties[]> {
-  const metadata = await getSpreadsheetMetadata();
+export async function listTabs(
+  spreadsheetId: string,
+): Promise<SheetProperties[]> {
+  const metadata = await getSpreadsheetMetadata(spreadsheetId);
   return (metadata.sheets ?? []).map((sheet) => sheet.properties);
 }
