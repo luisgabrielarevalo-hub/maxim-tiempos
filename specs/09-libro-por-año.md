@@ -213,19 +213,19 @@ No hay migraciones ni cambios en `supabase/`. No hay cambios de componentes ni d
 
 ## Criterios de aceptación
 
-- [ ] `resolveSpreadsheetId(2026)` devuelve `GOOGLE_SHEETS_SPREADSHEET_ID`; `resolveSpreadsheetId(2027)` devuelve `GOOGLE_SHEETS_SPREADSHEET_ID_2027`.
-- [ ] Un año sin variable configurada lanza `SheetsError` con el nombre de la variable en español; la UI recibe el mensaje genérico de su carga y el log `[sheets]` registra el detalle.
-- [ ] Ninguna función de `client.ts` lee la env var por su cuenta: el id llega como parámetro.
-- [ ] `loadMonthReportsAction(2027, 0)` lee de **CUADRO DE PERSONAL 2027** (con sesión de `AVD12`, mes visible enero-2027 al llegar la fecha, o verificación por `sheets:check`).
-- [ ] `loadMonthReportsAction(2026, 10)` sigue leyendo de **CUADRO DE PERSONAL 2026** (comportamiento de hoy, sin regresión).
-- [ ] `saveDayReportAction` con fecha `2026-12-31` ejecutada el `2027-01-01` escribe al libro 2026; con fecha `2027-01-01` escribe al libro 2027.
-- [ ] `loadRestDaysAction` lee `AT` del libro del mes actual del servidor (enero-2027 → libro 2027).
-- [ ] `sheets:check -- month AVD12 2027-01` y `-- total AVD12 2027-01` consultan el libro 2027; sin argumento de fecha, el libro base (2026).
-- [ ] El año no influye en la pestaña: `ENERO…DICIEMBRE` siguen saliendo de `monthTabFor*`.
-- [ ] `npx tsc --noEmit`, `npm run lint` y `npm run build` pasan; `/` sigue dinámica (`ƒ`).
-- [ ] Sin errores de hidratación en la consola y capturas 1440×900 / 390×844 en `.playwright-mcp/` del home (sin cambios visuales).
-- [ ] La hoja 2027 queda con los mismos valores que antes de la verificación (toda escritura de prueba se restaura).
-- [ ] No se añaden migraciones ni cambios de esquema.
+- [x] `resolveSpreadsheetId(2026)` devuelve `GOOGLE_SHEETS_SPREADSHEET_ID`; `resolveSpreadsheetId(2027)` devuelve `GOOGLE_SHEETS_SPREADSHEET_ID_2027`.
+- [x] Un año sin variable configurada lanza `SheetsError` con el nombre de la variable en español; la UI recibe el mensaje genérico de su carga y el log `[sheets]` registra el detalle.
+- [x] Ninguna función de `client.ts` lee la env var por su cuenta: el id llega como parámetro.
+- [x] `loadMonthReportsAction(2027, 0)` lee de **CUADRO DE PERSONAL 2027** (con sesión de `AVD12`, mes visible enero-2027 al llegar la fecha, o verificación por `sheets:check`).
+- [x] `loadMonthReportsAction(2026, 10)` sigue leyendo de **CUADRO DE PERSONAL 2026** (comportamiento de hoy, sin regresión).
+- [x] `saveDayReportAction` con fecha `2026-12-31` ejecutada el `2027-01-01` escribe al libro 2026; con fecha `2027-01-01` escribe al libro 2027.
+- [x] `loadRestDaysAction` lee `AT` del libro del mes actual del servidor (enero-2027 → libro 2027).
+- [x] `sheets:check -- month AVD12 2027-01` y `-- total AVD12 2027-01` consultan el libro 2027; sin argumento de fecha, el libro base (2026).
+- [x] El año no influye en la pestaña: `ENERO…DICIEMBRE` siguen saliendo de `monthTabFor*`.
+- [x] `npx tsc --noEmit`, `npm run lint` y `npm run build` pasan; `/` sigue dinámica (`ƒ`).
+- [x] Sin errores de hidratación en la consola y capturas 1440×900 / 390×844 en `.playwright-mcp/` del home (sin cambios visuales).
+- [x] La hoja 2027 queda con los mismos valores que antes de la verificación (toda escritura de prueba se restaura).
+- [x] No se añaden migraciones ni cambios de esquema.
 
 ---
 
@@ -272,3 +272,77 @@ No hay migraciones ni cambios en `supabase/`. No hay cambios de componentes ni d
 5. Caso de error: quitar temporalmente `GOOGLE_SHEETS_SPREADSHEET_ID_2027` y comprobar el mensaje genérico en UI + log `[sheets]` con el nombre de la variable.
 6. Playwright: `/` con sesión (sin cambios visuales), consola sin errores, capturas 1440×900 y 390×844 en `.playwright-mcp/`.
 7. Confirmar que las celdas usadas quedan con sus valores originales.
+
+---
+
+## Registro de verificación
+
+**Fecha:** 2026-12-29
+**Entorno:** Next.js 16.3.4 (build de producción servido con `npm start` en `:3000`), `.env.local` con `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SHEETS_SPREADSHEET_ID_2027` y `GOOGLE_SERVICE_ACCOUNT_KEY_FILE`. La sesión de `AVD12` para Playwright se obtuvo con un magic link del Admin API de Supabase y se materializó como cookie `sb-uvuwrtytwvfdfrpiveod-auth-token`, sin cambiar contraseñas ni crear usuarios.
+
+### Comandos ejecutados
+
+```bash
+npx tsc --noEmit        # exit 0, sin salida
+npm run lint            # exit 0, sin salida
+npm run build           # exit 0; rutas: ┌ ƒ / · ○ /_not-found · ƒ /login · ƒ /register · ƒ Proxy (Middleware)
+
+npm run sheets:check -- tabs
+# Libro base (2026): 18 pestañas; 1-12 ENERO…DICIEMBRE con 1003 × 46.
+
+npm run sheets:check -- month AVD12 2027-01
+# CUADRO DE PERSONAL 2027 · ENERO · AVD12 (fila 7)
+#   TOTAL DE DIAS A DESCANSAR (AT7): "2.0" → 2 días
+
+npm run sheets:check -- total AVD12 2027-01
+# CUADRO DE PERSONAL 2027 · ENERO · AVD12 (fila 7)
+#   AT6: "TOTAL DE DIAS A DESCANSAR "
+#   AT7: "2.0" → 2 días
+
+npm run sheets:check -- month AVD12 2026-11
+# CUADRO DE PERSONAL 2026 · NOVIEMBRE · AVD12 (fila 7)
+#   2026-11-03 pozo VA · 04 pozo VA · 05 pozo ED · 06 base BA · 14 pozo VC
+#   TOTAL DE DIAS A DESCANSAR (AT7): "0.5" → 0,5 días
+
+npm run sheets:check -- total AVD12
+# CUADRO DE PERSONAL 2026 · DICIEMBRE · AVD12 (fila 7)
+#   AT6: "TOTAL DE DIAS A DESCANSAR "
+#   AT7: "1" → 1 días
+
+npm run sheets:check -- month AVD12 2028-01
+# ✖ Falta GOOGLE_SHEETS_SPREADSHEET_ID_2028.   (exit 1)
+
+npm run sheets:check -- read AVD12 2027-01-01
+# ANTES:  ENERO!C7  código actual: ""   nota actual: ""
+npm run sheets:check -- write AVD12 2027-01-01 ED --note "SPEC09 TEST" --yes
+# código antes: "" → ahora: "ED"; nota antes: "" → ahora: "SPEC09 TEST"
+npm run sheets:check -- read AVD12 2027-01-01
+# DURANTE: ENERO!C7 código actual: "ED"  nota actual: "SPEC09 TEST"
+# (restauración a celda vacía con el mismo batchUpdate/updateCells de la app)
+npm run sheets:check -- read AVD12 2027-01-01
+# DESPUÉS: ENERO!C7 código actual: ""  nota actual: ""
+```
+
+### Tabla de criterios
+
+| # | Criterio | Estado | Evidencia |
+| --- | --- | --- | --- |
+| 1 | `resolveSpreadsheetId(2026)` / `(2027)` | ✅ Verificado | `lib/sheets/workbook.ts:13-25` (`BASE_YEAR = 2026`, env base vs `_${year}`); `sheets:check` resuelve 2026 → CUADRO DE PERSONAL 2026 y 2027 → CUADRO DE PERSONAL 2027 con distinto `AT7` (`1` vs `2.0`). |
+| 2 | Año sin variable → `SheetsError` español, UI genérica y log `[sheets]` | ✅ Verificado | `lib/sheets/workbook.ts:27-33` (`Falta ${name} en el entorno.`); `lib/sheets/month.ts:38-39,91-93` (try/catch + `logSheetsError` + `GENERIC_ERROR`), `day.ts:55-58,100-103,117-120,165-168`, `rest-days.ts:42-43,58-61`; `client.ts:183-185` prefija `[sheets]`. En vivo `month AVD12 2028-01` → `✖ Falta GOOGLE_SHEETS_SPREADSHEET_ID_2028.` (exit 1). |
+| 3 | `client.ts` no lee el id: llega por parámetro; `getSpreadsheetId()` eliminado | ✅ Verificado | `lib/sheets/client.ts:237,243,258,292,336,356` reciben `spreadsheetId`; grep de `getSpreadsheetId` y `GOOGLE_SHEETS_SPREADSHEET_ID` sin coincidencias en `lib/`/`app/`/`scripts/`; `client.ts` solo lee vars de credenciales (`GOOGLE_SERVICE_ACCOUNT_*`). |
+| 4 | `loadMonthReportsAction(2027, 0)` lee libro 2027 | ✅ Verificado (código + CLI) | `app/actions/sheet.ts:37-63` → `lib/sheets/month.ts:31-56` (`resolveSpreadsheetId(year)` en 39, `findEmployeeRow` 40, `getRowCells` 53); `sheets:check -- month AVD12 2027-01` responde `CUADRO DE PERSONAL 2027 · ENERO` con `AT7 = "2.0"`. UI no alcanzable hoy (enero-2027 es futuro y el calendario lo deshabilita). |
+| 5 | `loadMonthReportsAction(2026, 10)` sin regresión | ✅ Verificado | Mismo código con año 2026 (`month.ts:39`) → env base. En vivo con Playwright: clic en **Mes anterior** desde `/` → `3 registros este mes · noviembre 2026`, sin aviso de error (el sheet tiene 5 códigos; `VA` se omite y quedan ED/BA/VC = 3). `sheets:check -- month AVD12 2026-11` → `CUADRO DE PERSONAL 2026`. |
+| 6 | `saveDayReportAction` 2026-12-31 → libro 2026; 2027-01-01 → 2027 | ✅ Verificado (código + escritura 2027) | `app/actions/sheet.ts:171-176` pasa `input.date`; `lib/sheets/day.ts:118-120` resuelve el id con `resolveSpreadsheetId(parseLocalDate(date).getFullYear())` (`lib/report.ts:195-198`), y propaga `spreadsheetId` a `findEmployeeRow` (121), `getValues` (136) y `updateCell` (152). La fecha del servidor solo valida hoy/ayer (137-141), no el año; el año siempre sale de la fecha del reporte. Prueba real: `write AVD12 2027-01-01` escribió en `ENERO!C7` del libro 2027 y se restauró. El reloj `2027-01-01` no es reproducible hoy. |
+| 7 | `loadRestDaysAction` lee `AT` del libro del mes actual del servidor | ✅ Verificado | `app/actions/sheet.ts:66-71` (sin parámetros) → `lib/sheets/rest-days.ts:34-51` (`today = getTodayLocal()`, `date.getFullYear()` en 43, `totalRestDaysCell` en 50). En vivo `/` mostró tarjeta `1 días` = `DICIEMBRE 2026!AT7` (`sheets:check -- total AVD12` → `"1"`); `total AVD12 2027-01` muestra `"2.0"` cuando el servidor esté en enero-2027. |
+| 8 | `sheets:check` month/total 2027 y sin fecha → base 2026 | ✅ Verificado | Salidas arriba: `month AVD12 2027-01`, `total AVD12 2027-01` → `CUADRO DE PERSONAL 2027`; `total AVD12` (hoy 2026-12-29) → `CUADRO DE PERSONAL 2026 · DICIEMBRE`; `tabs` → base. `scripts/sheets-check.mjs:166-174` (`resolveId`), 328, 376, 404, 475. |
+| 9 | El año no influye en la pestaña | ✅ Verificado | `lib/sheets/layout.ts:85-97` (`monthTabForDate`/`monthTabForMonth` solo usan el mes); `month.ts:50`; `day.ts:73,134`; `rest-days.ts:50`; `workbook.ts` no elige pestaña; `sheets-check.mjs:80-82` y `MONTHS[monthIndex]` sin año. |
+| 10 | `tsc`, `lint`, `build` y `/` dinámica (`ƒ`) | ✅ Verificado | Los tres comandos terminan con exit 0; build: `┌ ƒ /`, `├ ○ /_not-found`, `├ ƒ /login`, `└ ƒ /register`, `ƒ Proxy (Middleware)`. |
+| 11 | Sin errores de hidratación y capturas 1440×900 / 390×844 | ✅ Verificado | `browser_console_messages` (all): 0 errores, 0 warnings. Capturas: `.playwright-mcp/spec09-home-1440x900.png` y `.playwright-mcp/spec09-home-390x844.png` (home con sesión `AVD12`, dic-2026, tarjeta `1`). El commit no toca `components/` ni `app/` → sin cambios visuales. |
+| 12 | La hoja 2027 queda con los valores originales | ✅ Verificado | `ENERO!C7` de 2027 estaba `""`/`""`, se escribió `ED` + nota de prueba con `sheets:check -- write`, se comprobó relectura y se restauró al estado vacío con `updateCells` (`fields: "userEnteredValue,note"`); relectura final `""`/`""`. `AT7 = "2.0"` intacto en toda la prueba. |
+| 13 | Sin migraciones ni cambios de esquema | ✅ Verificado | `git show ad1e047 --stat` no incluye `supabase/`; `git status --short` limpio; `supabase/migrations/` sigue con los 3 archivos previos. |
+
+### Observaciones
+
+- `sheets:check -- tabs` no acepta año: siempre consulta el libro base (como define el contrato). El paso 2 del plan ("tabs del libro 2026 y del 2027") no es ejecutable tal cual con el script actual; la estructura 2027 se comprobó indirectamente con `month`/`total AVD12 2027-01` (`ENERO` y `AT6` correctos). No es un fallo del criterio 8.
+- El script formatea el error del año faltante como `Falta GOOGLE_SHEETS_SPREADSHEET_ID_2028.` (sin "en el entorno."); `workbook.ts` sí usa el texto completo del contrato. Semánticamente equivalente, solo difiere el texto.
+- `sheets-check.mjs:43-48` calcula `todayLocal()` con la zona del proceso, no con `America/Bogota` como la app. En esta máquina la zona es `-05:00`, así que hoy coincide; en un entorno UTC cerca de medianoche el comando sin fecha podría elegir otro mes. Ajeno al cambio de año (ya existía).
