@@ -15,6 +15,7 @@ import {
   findEmployeeRow,
   monthTabForMonth,
 } from "./layout";
+import { resolveSpreadsheetId } from "./workbook";
 
 export interface MonthReports {
   /** `YYYY-MM`. */
@@ -35,7 +36,8 @@ export async function loadEmployeeMonth(
   const month = monthKey(year, monthIndex);
 
   try {
-    const row = await findEmployeeRow(employeeCode, monthIndex);
+    const spreadsheetId = resolveSpreadsheetId(year);
+    const row = await findEmployeeRow(spreadsheetId, employeeCode, monthIndex);
 
     if (row === null) {
       return {
@@ -48,7 +50,10 @@ export async function loadEmployeeMonth(
     const tab = monthTabForMonth(monthIndex);
     const lastDay = daysInMonth(year, monthIndex);
     const lastColumn = columnLetter(FIRST_DAY_COLUMN + lastDay - 1);
-    const cells = await getRowCells(`${tab}!C${row}:${lastColumn}${row}`);
+    const cells = await getRowCells(
+      spreadsheetId,
+      `${tab}!C${row}:${lastColumn}${row}`,
+    );
 
     const reports: DailyReport[] = [];
 

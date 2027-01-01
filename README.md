@@ -37,10 +37,13 @@ Variables:
 
 | Variable | Uso |
 | --- | --- |
-| `GOOGLE_SHEETS_SPREADSHEET_ID` | Id del libro |
+| `GOOGLE_SHEETS_SPREADSHEET_ID` | Id del libro base (**CUADRO DE PERSONAL 2026**) |
+| `GOOGLE_SHEETS_SPREADSHEET_ID_<año>` | Id del libro de ese año (p. ej. `…_2027` para CUADRO DE PERSONAL 2027) |
 | `GOOGLE_SERVICE_ACCOUNT_KEY_FILE` | Ruta al JSON de la cuenta de servicio (solo local) |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | JSON completo de la cuenta de servicio, tal cual o en base64 (despliegue) |
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL` + `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` | Alternativa para despliegue |
+
+**Libro por año:** el año del mes consultado elige el libro — el mes visible, la fecha del reporte y el mes actual del servidor. 2026 usa `GOOGLE_SHEETS_SPREADSHEET_ID`; cualquier otro año usa `GOOGLE_SHEETS_SPREADSHEET_ID_<año>`. Un año sin variable configurada lanza error genérico (nunca hay fallback a otro libro) y el detalle queda en el log `[sheets]`. La resolución vive en `lib/sheets/workbook.ts` y se replica en `scripts/sheets-check.mjs`.
 
 En Vercel **no** sirve `GOOGLE_SERVICE_ACCOUNT_KEY_FILE`: `secrets/` está ignorado por git, así que el archivo no existe en el servidor y toda lectura devuelve el aviso genérico. Configura `GOOGLE_SERVICE_ACCOUNT_JSON` o `GOOGLE_SERVICE_ACCOUNT_EMAIL` + `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` (con los `\n` escapados) en el entorno **Production**. Cuando el aviso aparece en la app, el motivo real queda en los logs del servidor con el prefijo `[sheets]`.
 
@@ -92,7 +95,7 @@ por defecto deja la nota vacía. Es solo diagnóstico: la app no lo usa.
 - No hay confirmación de sobrescritura, historial de cambios ni control de concurrencia: gana la última escritura.
 - La cuenta de servicio necesita permiso **Editor** para guardar.
 
-Código: `lib/sheets/client.ts` (auth + API + escritura de celda), `lib/sheets/layout.ts` (pestañas, columnas, empleados), `lib/sheets/day.ts` (carga y guardado de un día), `lib/sheets/month.ts` (carga del mes), `lib/sheets/rest-days.ts` (total de días a descansar), `app/actions/sheet.ts` (Server Actions) y `lib/report.ts` (tipos, traducción, parser de notas y fechas).
+Código: `lib/sheets/workbook.ts` (libro por año), `lib/sheets/client.ts` (auth + API + escritura de celda), `lib/sheets/layout.ts` (pestañas, columnas, empleados), `lib/sheets/day.ts` (carga y guardado de un día), `lib/sheets/month.ts` (carga del mes), `lib/sheets/rest-days.ts` (total de días a descansar), `app/actions/sheet.ts` (Server Actions) y `lib/report.ts` (tipos, traducción, parser de notas y fechas).
 
 ### Total de días a descansar
 

@@ -12,13 +12,17 @@
  *   npm run sheets:check -- month AVD12 2026-11
  *   npm run sheets:check -- total AVD12 [YYYY-MM]
  *
- * Necesita GOOGLE_SHEETS_SPREADSHEET_ID y las credenciales de la cuenta de
- * servicio en el entorno (ver .env.example).
+ * Necesita las credenciales de la cuenta de servicio en el entorno (ver
+ * .env.example). El libro se elige por el año del argumento: 2026 usa
+ * GOOGLE_SHEETS_SPREADSHEET_ID; el resto, GOOGLE_SHEETS_SPREADSHEET_ID_<año>
+ * (misma regla que lib/sheets/workbook.ts). tabs y summary usan el base.
  */
 import { readFile } from "node:fs/promises";
 import { JWT } from "google-auth-library";
 
 const API_BASE = "https://sheets.googleapis.com/v4/spreadsheets";
+/** Año cuyo libro es el base (GOOGLE_SHEETS_SPREADSHEET_ID). */
+const BASE_YEAR = 2026;
 const MONTHS = [
   "ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
   "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE",
@@ -46,11 +50,12 @@ function todayLocal() {
 function parseIsoDate(iso) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
   if (!match) fail(`Fecha inválida: "${iso}". Usa YYYY-MM-DD.`);
+  const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
   if (month < 1 || month > 12) fail(`Mes inválido en "${iso}".`);
   if (day < 1 || day > 31) fail(`Día inválido en "${iso}".`);
-  return { month, day };
+  return { year, month, day };
 }
 
 function parseMonthArg(value) {
@@ -154,8 +159,19 @@ async function loadCredentials() {
   return { email, key };
 }
 
-const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
-if (!spreadsheetId) fail("Falta GOOGLE_SHEETS_SPREADSHEET_ID.");
+/**
+ * Misma regla que lib/sheets/workbook.ts: 2026 usa
+ * GOOGLE_SHEETS_SPREADSHEET_ID; el resto, GOOGLE_SHEETS_SPREADSHEET_ID_<año>.
+ */
+function resolveId(year) {
+  const name =
+    year === BASE_YEAR
+      ? "GOOGLE_SHEETS_SPREADSHEET_ID"
+      : `GOOGLE_SHEETS_SPREADSHEET_ID_${year}`;
+  const id = process.env[name]?.trim();
+  if (!id) fail(`Falta ${name}.`);
+  return id;
+}
 
 const credentials = await loadCredentials();
 const auth = new JWT({
@@ -164,7 +180,7 @@ const auth = new JWT({
   scopes: ["https://www.googleapis.com/auth/spreadsheets"],
 });
 
-async function request(path, init = {}) {
+async function request(spreadsheetId, path, init = {}) {
   const { token } = await auth.getAccessToken();
   const response = await fetch(`${API_BASE}/${spreadsheetId}${path}`, {
     ...init,
@@ -181,18 +197,18 @@ async function request(path, init = {}) {
   return payload;
 }
 
-async function getValues(range) {
-  const data = await request(`/values/${encodeURIComponent(range)}?majorDimension=ROWS`);
+async function getValues(spreadsheetId, range) {
+  const data = await request(spreadsheetId, `/values/${encodeURIComponent(range)}?majorDimension=ROWS`);
   return data.values ?? [];
 }
 
-async function getRowCells(range) {
+async function getRowCells(spreadsheetId, range) {
   const query = new URLSearchParams({
     ranges: range,
     includeGridData: "true",
     fields: "sheets.data.rowData.values(formattedValue,note)",
   });
-  const data = await request(`?${query.toString()}`);
+  const data = await request(spreadsheetId, `?${query.toString()}`);
   const values = data?.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values ?? [];
   return values.map((cell) => ({
     value: String(cell.formattedValue ?? "").trim(),
@@ -200,15 +216,15 @@ async function getRowCells(range) {
   }));
 }
 
-async function updateCell(tab, row, column, value, note) {
-  const data = await request("");
+async function updateCell(spreadsheetId, tab, row, column, value, note) {
+  const data = await request(spreadsheetId, "");
   const sheet = (data.sheets ?? []).find(
     (candidate) => candidate.properties.title === tab,
   );
 
   if (!sheet) fail(`No encontré la pestaña "${tab}".`);
 
-  await request(":batchUpdate", {
+  await request(spreadsheetId, ":batchUpdate", {
     method: "POST",
     body: JSON.stringify({
       requests: [
@@ -239,20 +255,21 @@ async function updateCell(tab, row, column, value, note) {
   });
 }
 
-async function listTabs() {
-  const data = await request("");
+async function listTabs(spreadsheetId) {
+  const data = await request(spreadsheetId, "");
   return (data.sheets ?? []).map((sheet) => sheet.properties);
 }
 
-async function listEmployees(iso) {
+async function listEmployees(spreadsheetId, iso) {
   const rows = await getValues(
+    spreadsheetId,
     `${monthTab(iso)}!A${EMPLOYEE_FIRST_ROW}:B${EMPLOYEE_LAST_ROW}`,
   );
   return parseEmployees(rows);
 }
 
-async function findEmployee(key, iso) {
-  const employees = await listEmployees(iso);
+async function findEmployee(spreadsheetId, key, iso) {
+  const employees = await listEmployees(spreadsheetId, iso);
   const match =
     employees.find((employee) => employee.id === key.trim()) ??
     employees.find((employee) => normalize(employee.name) === normalize(key));
@@ -260,8 +277,9 @@ async function findEmployee(key, iso) {
   return match;
 }
 
-async function findRowByCode(key, monthIndex) {
+async function findRowByCode(spreadsheetId, key, monthIndex) {
   const rows = await getValues(
+    spreadsheetId,
     `${MONTHS[monthIndex]}!A${EMPLOYEE_FIRST_ROW}:A${EMPLOYEE_LAST_ROW}`,
   );
   const code = key.trim().toUpperCase();
@@ -275,8 +293,8 @@ function cell(employee, iso) {
   return `${monthTab(iso)}!${dayColumn(iso)}${employee.row}`;
 }
 
-async function printTabs() {
-  const tabs = await listTabs();
+async function printTabs(spreadsheetId) {
+  const tabs = await listTabs(spreadsheetId);
   console.log(`\n${tabs.length} pestañas:\n`);
   for (const tab of tabs) {
     const { rowCount = "?", columnCount = "?" } = tab.gridProperties ?? {};
@@ -287,8 +305,8 @@ async function printTabs() {
   console.log();
 }
 
-async function printEmployees(iso) {
-  const employees = await listEmployees(iso);
+async function printEmployees(spreadsheetId, iso) {
+  const employees = await listEmployees(spreadsheetId, iso);
   console.log(`\n${employees.length} empleados en ${monthTab(iso)} (${iso}):\n`);
   let current = "";
   for (const employee of employees) {
@@ -307,7 +325,8 @@ async function printMonth(employeeKey, monthArg) {
   if (!employeeKey || !monthArg) fail("Uso: month <id> YYYY-MM");
   const { year, monthIndex } = parseMonthArg(monthArg);
   const tab = MONTHS[monthIndex];
-  const row = await findRowByCode(employeeKey, monthIndex);
+  const spreadsheetId = resolveId(year);
+  const row = await findRowByCode(spreadsheetId, employeeKey, monthIndex);
 
   if (row === null) {
     fail(`No encontré "${employeeKey}" en la columna A de ${tab}.`);
@@ -315,7 +334,7 @@ async function printMonth(employeeKey, monthArg) {
 
   const lastDay = daysInMonth(year, monthIndex);
   const lastColumn = columnLetter(FIRST_DAY_COLUMN + lastDay - 1);
-  const cells = await getRowCells(`${tab}!C${row}:${lastColumn}${row}`);
+  const cells = await getRowCells(spreadsheetId, `${tab}!C${row}:${lastColumn}${row}`);
 
   console.log(
     `\nCUADRO DE PERSONAL ${year} · ${tab} · ${employeeKey.trim()} (fila ${row})`,
@@ -339,7 +358,10 @@ async function printMonth(employeeKey, monthArg) {
   }
 
   const totalColumn = columnLetter(TOTAL_REST_DAYS_COLUMN);
-  const totalValues = await getValues(`${tab}!${totalColumn}${row}`);
+  const totalValues = await getValues(
+    spreadsheetId,
+    `${tab}!${totalColumn}${row}`,
+  );
   const totalRaw = totalValues[0]?.[0] ?? "";
 
   console.log(
@@ -351,7 +373,8 @@ async function printTotal(employeeKey, monthArg) {
   const month = monthArg ?? todayLocal().slice(0, 7);
   const { year, monthIndex } = parseMonthArg(month);
   const tab = MONTHS[monthIndex];
-  const row = await findRowByCode(employeeKey, monthIndex);
+  const spreadsheetId = resolveId(year);
+  const row = await findRowByCode(spreadsheetId, employeeKey, monthIndex);
 
   if (row === null) {
     fail(`No encontré "${employeeKey}" en la columna A de ${tab}.`);
@@ -361,8 +384,8 @@ async function printTotal(employeeKey, monthArg) {
   const headerRange = `${tab}!${totalColumn}${TOTAL_REST_DAYS_HEADER_ROW}`;
   const valueRange = `${tab}!${totalColumn}${row}`;
   const [headerValues, valueValues] = await Promise.all([
-    getValues(headerRange),
-    getValues(valueRange),
+    getValues(spreadsheetId, headerRange),
+    getValues(spreadsheetId, valueRange),
   ]);
   const header = headerValues[0]?.[0] ?? "";
   const raw = valueValues[0]?.[0] ?? "";
@@ -378,12 +401,14 @@ async function printTotal(employeeKey, monthArg) {
 
 switch (command) {
   case "tabs":
-    await printTabs();
+    await printTabs(resolveId(BASE_YEAR));
     break;
 
-  case "employees":
-    await printEmployees(args[0] ?? todayLocal());
+  case "employees": {
+    const iso = args[0] ?? todayLocal();
+    await printEmployees(resolveId(parseIsoDate(iso).year), iso);
     break;
+  }
 
   case "month": {
     const [employeeKey, month] = args;
@@ -402,9 +427,10 @@ switch (command) {
     const [employeeKey] = args;
     if (!employeeKey) fail('Uso: read "<empleado>" [YYYY-MM-DD]');
     const date = args[1] ?? todayLocal();
-    const employee = await findEmployee(employeeKey, date);
+    const spreadsheetId = resolveId(parseIsoDate(date).year);
+    const employee = await findEmployee(spreadsheetId, employeeKey, date);
     const range = cell(employee, date);
-    const cells = await getRowCells(range);
+    const cells = await getRowCells(spreadsheetId, range);
     const current = cells[0] ?? { value: "", note: "" };
     console.log(`\n${employee.id} — ${date} — ${range}`);
     console.log(`  código actual: ${JSON.stringify(current.value)}`);
@@ -420,11 +446,13 @@ switch (command) {
     if (!args.includes("--yes")) fail("Agrega --yes para confirmar la escritura.");
     const noteIndex = args.indexOf("--note");
     const note = noteIndex === -1 ? "" : (args[noteIndex + 1] ?? "");
-    const employee = await findEmployee(employeeKey, date);
+    const spreadsheetId = resolveId(parseIsoDate(date).year);
+    const employee = await findEmployee(spreadsheetId, employeeKey, date);
     const range = cell(employee, date);
-    const beforeCells = await getRowCells(range);
+    const beforeCells = await getRowCells(spreadsheetId, range);
     const before = beforeCells[0] ?? { value: "", note: "" };
     await updateCell(
+      spreadsheetId,
       monthTab(date),
       employee.row,
       dayColumnIndex(date),
@@ -444,7 +472,11 @@ switch (command) {
   case "summary":
   default: {
     const iso = todayLocal();
-    const [tabs, employees] = await Promise.all([listTabs(), listEmployees(iso)]);
+    const spreadsheetId = resolveId(BASE_YEAR);
+    const [tabs, employees] = await Promise.all([
+      listTabs(spreadsheetId),
+      listEmployees(spreadsheetId, iso),
+    ]);
     console.log(`\nLibro: ${spreadsheetId}`);
     console.log(`Pestañas: ${tabs.length} · Empleados en ${monthTab(iso)}: ${employees.length}`);
     console.log(`Fecha de referencia: ${iso}\n`);

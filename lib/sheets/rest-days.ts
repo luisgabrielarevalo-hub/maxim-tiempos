@@ -3,6 +3,7 @@ import "server-only";
 import { getTodayLocal, monthKey, parseLocalDate } from "@/lib/report";
 import { getValues, logSheetsError } from "./client";
 import { findEmployeeRow, monthTabForMonth, totalRestDaysCell } from "./layout";
+import { resolveSpreadsheetId } from "./workbook";
 
 export interface RestDaysSummary {
   /** `YYYY-MM` del mes consultado (siempre el mes actual del servidor). */
@@ -39,11 +40,13 @@ export async function loadEmployeeRestDays(
   const month = monthKey(date.getFullYear(), monthIndex);
 
   try {
-    const row = await findEmployeeRow(employeeCode, monthIndex);
+    const spreadsheetId = resolveSpreadsheetId(date.getFullYear());
+    const row = await findEmployeeRow(spreadsheetId, employeeCode, monthIndex);
 
     if (row === null) return { month, restDays: null, message: NOT_FOUND };
 
     const values = await getValues(
+      spreadsheetId,
       totalRestDaysCell(monthTabForMonth(monthIndex), row),
     );
 
