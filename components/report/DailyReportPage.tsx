@@ -380,8 +380,8 @@ function ReportWorkspace({
     const parsed = parseLocalDate(date);
     const next = { year: parsed.getFullYear(), monthIndex: parsed.getMonth() };
 
-    // El histórico nunca navega a un mes anterior a enero del año en curso.
-    if (isBeforeFirstMonth(next.year, next.monthIndex, today)) return;
+    // El histórico nunca navega a un mes anterior a enero de 2026.
+    if (isBeforeFirstMonth(next.year, next.monthIndex)) return;
 
     setSelectedDate(date);
     showMonth(next);
@@ -393,8 +393,8 @@ function ReportWorkspace({
         ? { year: visibleMonth.year - 1, monthIndex: 11 }
         : { year: visibleMonth.year, monthIndex: visibleMonth.monthIndex - 1 };
 
-    // El histórico nunca navega a un mes anterior a enero del año en curso.
-    if (isBeforeFirstMonth(previous.year, previous.monthIndex, today)) return;
+    // El histórico nunca navega a un mes anterior a enero de 2026.
+    if (isBeforeFirstMonth(previous.year, previous.monthIndex)) return;
 
     showMonth(previous);
   }

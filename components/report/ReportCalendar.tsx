@@ -48,8 +48,8 @@ export default function ReportCalendar({
   const canGoNext = !isFutureMonth(nextMonth.year, nextMonth.monthIndex, today);
   const previousMonth =
     monthIndex === 0 ? { year: year - 1, monthIndex: 11 } : { year, monthIndex: monthIndex - 1 };
-  const canGoPrevious = !isBeforeFirstMonth(previousMonth.year, previousMonth.monthIndex, today);
-  const firstMonthKey = firstReportMonth(today);
+  const canGoPrevious = !isBeforeFirstMonth(previousMonth.year, previousMonth.monthIndex);
+  const firstMonthKey = firstReportMonth();
 
   const statusByDate = new Map<string, DayStatus>();
   for (const report of reports) {
